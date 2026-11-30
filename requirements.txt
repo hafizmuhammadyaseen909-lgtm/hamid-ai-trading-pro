@@ -1,1 +1,6 @@
+streamlit
+pandas
+yfinance
+matplotlib
 requests
+pillow
