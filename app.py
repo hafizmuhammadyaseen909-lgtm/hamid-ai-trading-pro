@@ -4,6 +4,30 @@ import pandas as pd
 import yfinance as yf
 import matplotlib.pyplot as plt
 import requests
+import streamlit as st
+import requests
+
+API_KEY = st.secrets["OTC_API_KEY"]
+
+def get_otc_candles(symbol="EURUSD_otc", timeframe=60):
+    url = "https://otcharts.com/v1/candles"
+
+    headers = {
+        "Authorization": f"Bearer {API_KEY}"
+    }
+
+    params = {
+        "venue": "quotex",
+        "symbol": symbol,
+        "tf": timeframe,
+        "limit": 100
+    }
+
+    response = requests.get(
+        url, headers=headers, params=params, timeout=15
+    )
+    response.raise_for_status()
+    return response.json()["candles"]
 from PIL import Image
 
 st.set_page_config(
