@@ -15,10 +15,10 @@ st.set_page_config(
 )
 
 st.title("🔥 HAMID AI TRADING PRO")
-st.subheader("OTC API | AI Screenshot Analysis | PHL | BUY / SELL / WAIT")
-st.warning("Signals educational hain. Profit ya accuracy guaranteed nahi.")
+st.subheader("OTC Data | AI Screenshot Analysis | PHL | BUY / SELL / WAIT")
+st.info("Educational analysis only. No signal guarantees profit.")
 
-# ---------------- SECRETS ----------------
+# ---------------- API KEYS ----------------
 
 def get_secret(name):
     try:
@@ -26,13 +26,13 @@ def get_secret(name):
     except Exception:
         return ""
 
-# ---------------- OTC DATA ----------------
+# ---------------- OTC API ----------------
 
-def get_otc_data(symbol, tf):
+def get_otc_data(symbol, timeframe):
     api_key = get_secret("OTC_API_KEY")
 
     if not api_key:
-        st.error("OTC_API_KEY Streamlit Secrets mein missing hai.")
+        st.error("OTC_API_KEY missing in Streamlit Secrets.")
         return None
 
     url = "https://otcharts.com/v1/candles"
@@ -44,7 +44,7 @@ def get_otc_data(symbol, tf):
     params = {
         "venue": "quotex",
         "symbol": symbol,
-        "tf": tf,
+        "tf": timeframe,
         "limit": 100
     }
 
@@ -58,7 +58,7 @@ def get_otc_data(symbol, tf):
 
         if response.status_code != 200:
             st.error(
-                f"OTC API error {response.status_code}: "
+                f"OTC API Error {response.status_code}: "
                 f"{response.text[:300]}"
             )
             return None
@@ -66,7 +66,7 @@ def get_otc_data(symbol, tf):
         candles = response.json().get("candles", [])
 
         if not candles:
-            st.error("API ne candles return nahi ki.")
+            st.error("OTC candles nahi mile.")
             return None
 
         df = pd.DataFrame(candles)
@@ -74,7 +74,7 @@ def get_otc_data(symbol, tf):
         required = ["open", "high", "low", "close"]
 
         if not all(col in df.columns for col in required):
-            st.error("Candle data ka format incorrect hai.")
+            st.error("OTC candle format incorrect hai.")
             return None
 
         if "time" in df.columns:
@@ -84,19 +84,20 @@ def get_otc_data(symbol, tf):
             df = df.set_index("time")
 
         for col in required:
-            df[col] = pd.to_numeric(df[col], errors="coerce")
+            df[col] = pd.to_numeric(
+                df[col], errors="coerce"
+            )
 
-        df = df.dropna(subset=required)
-
-        return df.sort_index()
+        return df.dropna(subset=required).sort_index()
 
     except Exception as e:
-        st.error(f"OTC connection problem: {e}")
+        st.error(f"OTC connection error: {e}")
         return None
 
 # ---------------- YAHOO DATA ----------------
 
 def get_yahoo_data(symbol, timeframe):
+
     intervals = {
         "1 Minute": ("1m", "1d"),
         "5 Minutes": ("5m", "5d"),
@@ -130,9 +131,10 @@ def get_yahoo_data(symbol, timeframe):
         st.error(f"Yahoo Finance error: {e}")
         return None
 
-# ---------------- ANALYSIS ----------------
+# ---------------- CANDLE ANALYSIS ----------------
 
 def analyze_candles(df):
+
     df = df.copy()
 
     df["EMA20"] = df["close"].ewm(
@@ -142,8 +144,16 @@ def analyze_candles(df):
     last = df.iloc[-1]
 
     body = abs(last["close"] - last["open"])
-    upper = last["high"] - max(last["open"], last["close"])
-    lower = min(last["open"], last["close"]) - last["low"]
+
+    upper = (
+        last["high"] -
+        max(last["open"], last["close"])
+    )
+
+    lower = (
+        min(last["open"], last["close"]) -
+        last["low"]
+    )
 
     if last["close"] > last["open"]:
         color = "GREEN"
@@ -155,9 +165,11 @@ def analyze_candles(df):
     if last["close"] > last["EMA20"] and color == "GREEN":
         signal = "BUY"
         reason = "Price EMA20 se upar aur candle green hai."
+
     elif last["close"] < last["EMA20"] and color == "RED":
         signal = "SELL"
         reason = "Price EMA20 se neeche aur candle red hai."
+
     else:
         signal = "WAIT"
         reason = "Candle aur EMA direction match nahi kar rahe."
@@ -165,12 +177,14 @@ def analyze_candles(df):
     phl = "NOT DETECTED"
 
     if len(df) >= 4:
+
         recent = df.tail(4)
         first = recent.iloc[0]
         next_three = recent.iloc[1:]
 
         first_lower_wick = (
-            first["low"] < min(first["open"], first["close"])
+            first["low"] <
+            min(first["open"], first["close"])
         )
 
         three_green = all(
@@ -198,7 +212,7 @@ def analyze_candles(df):
 # ---------------- MARKET SETTINGS ----------------
 
 market = st.selectbox(
-    "Market Select",
+    "Select Market",
     ["Quotex OTC API", "Normal Forex"]
 )
 
@@ -214,13 +228,14 @@ if market == "Quotex OTC API":
     }
 
     pair_name = st.selectbox(
-        "Select OTC Pair", list(symbols.keys())
+        "Select OTC Pair",
+        list(symbols.keys())
     )
 
     symbol = symbols[pair_name]
 
     timeframe = st.selectbox(
-        "Timeframe",
+        "Select Timeframe",
         ["1 Minute", "5 Minutes", "15 Minutes"]
     )
 
@@ -244,20 +259,24 @@ else:
     }
 
     pair_name = st.selectbox(
-        "Select Forex Pair", list(symbols.keys())
+        "Select Forex Pair",
+        list(symbols.keys())
     )
 
     symbol = symbols[pair_name]
 
     timeframe = st.selectbox(
-        "Timeframe",
+        "Select Timeframe",
         ["1 Minute", "5 Minutes", "15 Minutes", "1 Hour"]
     )
 
-# ---------------- GET CANDLES ----------------
+# ---------------- GET MARKET DATA ----------------
 
-if st.button("🔄 GET LIVE CANDLES", type="primary",
-             use_container_width=True):
+if st.button(
+    "🔄 GET LIVE CANDLES",
+    type="primary",
+    use_container_width=True
+):
 
     if market == "Quotex OTC API":
         df = get_otc_data(symbol, tf)
@@ -272,6 +291,11 @@ if st.button("🔄 GET LIVE CANDLES", type="primary",
         st.session_state["market_result"] = result
         st.session_state["pair_name"] = pair_name
 
+    elif df is not None:
+        st.error("Kam az kam 2 candles zaroori hain.")
+
+# ---------------- SHOW MARKET ANALYSIS ----------------
+
 if "market_result" in st.session_state:
 
     result = st.session_state["market_result"]
@@ -283,7 +307,7 @@ if "market_result" in st.session_state:
     c1, c2, c3 = st.columns(3)
 
     c1.metric("Latest Price", f"{result['price']:.5f}")
-    c2.metric("EMA 20", f"{result['ema']:.5f}")
+    c2.metric("EMA20", f"{result['ema']:.5f}")
     c3.metric("Candle", result["color"])
 
     st.subheader("🎯 Trading Signal")
@@ -299,7 +323,7 @@ if "market_result" in st.session_state:
 
     c4, c5, c6 = st.columns(3)
 
-    c4.metric("Body", f"{result['body']:.5f}")
+    c4.metric("Candle Body", f"{result['body']:.5f}")
     c5.metric("Upper Wick", f"{result['upper']:.5f}")
     c6.metric("Lower Wick", f"{result['lower']:.5f}")
 
@@ -309,24 +333,24 @@ if "market_result" in st.session_state:
     st.subheader("📈 Candle Chart")
 
     fig, ax = plt.subplots(figsize=(12, 4))
+
     ax.plot(df.index, df["close"], label="Close")
     ax.plot(df.index, df["EMA20"], label="EMA20")
+
     ax.legend()
     ax.grid(True)
 
     st.pyplot(fig)
     plt.close(fig)
 
-# ---------------- GEMINI IMAGE AI ----------------
+# ---------------- GEMINI AI SCREENSHOT ----------------
 
 def analyze_screenshot(image_bytes, mime_type):
+
     api_key = get_secret("GEMINI_API_KEY")
 
     if not api_key:
-        st.error(
-            "GEMINI_API_KEY missing hai. "
-            "Streamlit Secrets mein add karein."
-        )
+        st.error("GEMINI_API_KEY missing in Secrets.")
         return None
 
     image_base64 = base64.b64encode(
@@ -335,7 +359,7 @@ def analyze_screenshot(image_bytes, mime_type):
 
     url = (
         "https://generativelanguage.googleapis.com/"
-        "v1beta/models/gemini-2.5-flash:generateContent"
+        "v1beta/models/gemini-3.8-flash:generateContent"
     )
 
     headers = {
@@ -344,39 +368,44 @@ def analyze_screenshot(image_bytes, mime_type):
     }
 
     prompt = """
-    Analyze this trading chart screenshot.
+    You are a careful trading chart image analyst.
 
-    Identify visible:
-    1. Candle direction and candle structure.
-    2. Trend direction.
+    Analyze only what is clearly visible in the screenshot.
+
+    Explain:
+    1. Candle direction and structure.
+    2. Visible market trend.
     3. Support and resistance if clearly visible.
-    4. Possible bullish or bearish pattern.
-    5. Whether the chart is unclear or uncertain.
+    4. Possible bullish or bearish candle patterns.
+    5. Whether the chart is unclear.
 
-    Give one educational conclusion:
+    Give an educational conclusion:
     BUY, SELL, or WAIT.
 
-    Explain the reason briefly.
-    If the chart is unclear or evidence is weak, choose WAIT.
-    Never claim guaranteed accuracy or profit.
-    Do not invent prices or indicators that are not visible.
+    Explain the reason.
+    If evidence is unclear, choose WAIT.
+    Never invent prices or indicators.
+    Never promise profit or accuracy.
     """
 
     payload = {
-        "contents": [{
-            "parts": [
-                {"text": prompt},
-                {
-                    "inline_data": {
-                        "mime_type": mime_type,
-                        "data": image_base64
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {
+                        "inline_data": {
+                            "mime_type": mime_type,
+                            "data": image_base64
+                        }
                     }
-                }
-            ]
-        }]
+                ]
+            }
+        ]
     }
 
     try:
+
         response = requests.post(
             url,
             headers=headers,
@@ -386,26 +415,29 @@ def analyze_screenshot(image_bytes, mime_type):
 
         if response.status_code != 200:
             st.error(
-                f"Gemini API error {response.status_code}: "
+                f"Gemini API Error {response.status_code}: "
                 f"{response.text[:500]}"
             )
             return None
 
         data = response.json()
 
-        return data["candidates"][0]["content"]["parts"][0]["text"]
+        return (
+            data["candidates"][0]
+            ["content"]["parts"][0]["text"]
+        )
 
     except Exception as e:
-        st.error(f"AI image analysis error: {e}")
+        st.error(f"Gemini connection error: {e}")
         return None
 
 # ---------------- SCREENSHOT UPLOAD ----------------
 
 st.divider()
-st.header("📷 AI Screenshot Candle Analysis")
+st.header("📷 AI Screenshot Analysis")
 
 uploaded_file = st.file_uploader(
-    "Quotex chart screenshot upload karein",
+    "Upload Quotex chart screenshot",
     type=["png", "jpg", "jpeg"]
 )
 
@@ -415,10 +447,12 @@ if uploaded_file:
     mime_type = uploaded_file.type
 
     try:
+
         img = Image.open(BytesIO(image_bytes))
+
         st.image(
             img,
-            caption="Uploaded Quotex Chart",
+            caption="Your uploaded chart",
             use_container_width=True
         )
 
@@ -428,9 +462,11 @@ if uploaded_file:
             use_container_width=True
         ):
 
-            with st.spinner("AI chart analyze kar raha hai..."):
+            with st.spinner("AI screenshot analyze kar raha hai..."):
+
                 ai_result = analyze_screenshot(
-                    image_bytes, mime_type
+                    image_bytes,
+                    mime_type
                 )
 
             if ai_result:
@@ -438,12 +474,13 @@ if uploaded_file:
                 st.markdown(ai_result)
 
     except Exception as e:
-        st.error(f"Image open nahi hui: {e}")
+        st.error(f"Image error: {e}")
 
 # ---------------- FOOTER ----------------
 
 st.divider()
+
 st.caption(
     "HAMID AI TRADING PRO | Educational analysis only | "
-    "No guaranteed signals or automatic trading"
+    "No guaranteed trading signals"
 )
